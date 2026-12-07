@@ -51,7 +51,7 @@ public struct HookEnvelope: Codable, Sendable {
     /// 터미널 식별에 쓰는 환경 변수 목록. 그 외 환경 변수(토큰 등)는 절대 보내지 않는다.
     public static let forwardedEnvKeys = [
         "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERM_SESSION_ID", "ITERM_SESSION_ID",
-        "TMUX", "TMUX_PANE", "KITTY_WINDOW_ID", "WEZTERM_PANE", "GHOSTTY_RESOURCES_DIR",
+        "TMUX", "TMUX_PANE", "KITTY_WINDOW_ID", "WEZTERM_PANE", "GHOSTTY_RESOURCES_DIR", "MUXY_SESSION_ID",
         "__CFBundleIdentifier", "VSCODE_PID", "CURSOR_TRACE_ID", "ZED_TERM", "WARP_IS_LOCAL_SHELL_SESSION",
         "CLAUDE_PROJECT_DIR", "CODEX_HOME", "GEMINI_PROJECT_DIR", "ZCODE_PROJECT_DIR",
     ]
