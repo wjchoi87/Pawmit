@@ -13,6 +13,11 @@ enum TerminalJumper {
      * 변경 후 정책: xita 알림인데 터미널 힌트가 없으면 Xita.app을 연다.
      * 변경 이유: xita 데몬이 돌리는 웹·데스크탑 채팅과 작업 터미널은 Xita.app 안에 있어 갈 터미널 앱이 없다.
      * 영향 범위: agent == .xita이고 터미널 힌트가 없는 알림의 "터미널에서" 버튼. 터미널에서 띄운 xita는 기존 순서대로 간다.
+     *
+     * 2026-12-10: 앱만 여는 대신 그 자리를 연다 — 앱 안 터미널 탭(`XITA_TERMINAL_ID`)이면 `xita://terminal?id=`,
+     *   터미널 힌트 없는 웹·데스크탑 채팅이면 `xita://session?id=`(hook 의 session_id). 이 판정은 아래 TerminalHost.detect 보다 먼저 —
+     *   데몬이 돌린 턴의 훅은 부모 체인이 Xita.app 이라 detect 가 앱만 열기 때문이다. 터미널 힌트가 있으면(xita 가 데몬 경유 cli 턴에도
+     *   그 터미널의 식별 변수를 훅에 넘긴다) detect 가 그 터미널로 보낸다 (AppSessions.xitaURL).
      */
     /*
      * 변경 전 정책: Muxy·BeamLink·Xita 데스크탑 안 터미널을 따로 알아보지 못해 끝의 bundle 추정으로 떨어졌다 (탭 이동 없음, 앱도 못 여는 경우 있음).
@@ -47,6 +52,13 @@ enum TerminalJumper {
                 } else {
                     activate(AppSessions.codexAppBundle)
                 }
+                return
+            }
+            // xita: 앱 안 터미널 탭·웹/데스크탑 채팅이면 그 자리로 (AppSessions.xitaURL 주석).
+            // 터미널 힌트가 있으면 nil → 아래 detect 가 그 터미널(Muxy 는 그 탭)로 보낸다
+            if AgentKind(loose: env.agent) == .xita, let url = AppSessions.xitaURL(env: hint, sessionID: session) {
+                Log.info("terminal jump → Xita 앱 \(url.host ?? "")")
+                open(url)
                 return
             }
             if let host = TerminalHost.detect(env: hint, ancestors: TerminalHost.ancestorPaths(from: env.ppid)) {

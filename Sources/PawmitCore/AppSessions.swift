@@ -49,6 +49,26 @@ public enum AppSessions {
         return URL(string: "codex://threads/\(sessionID)")
     }
 
+    /*
+     * 변경 전 정책: 터미널 힌트가 없는 xita 알림은 Xita.app 을 앞으로 가져오기만 했다. 그 알림의 대화·터미널 탭은 열지 않았다.
+     * 변경 후 정책: xita 데스크탑의 주소로 그 자리를 바로 연다.
+     *   - `XITA_TERMINAL_ID`(Xita.app 안 터미널 탭)가 있으면 `xita://terminal?id=` — 앱 안 터미널에서 띄운 xita cli.
+     *   - 터미널 힌트가 없고 세션 id 가 있으면 `xita://session?id=` — 웹·데스크탑 채팅(데몬이 돌린 턴).
+     *   - 다른 터미널 힌트가 있으면 nil — 그 터미널 앱으로 간다(Muxy·iTerm 등에서 띄운 xita cli, xita 가 터미널 식별 변수를 훅에 넘긴다).
+     * 변경 이유: '터미널 열기'를 눌러도 앱만 열리고 그 채팅이 보이지 않았다 (소유자 2026-12-10).
+     * 영향 범위: agent == xita 인 알림의 '터미널 열기'. 다른 에이전트는 그대로.
+     */
+    /// xita 알림이 갈 Xita.app 안 자리 (앱 안 터미널 탭 또는 그 채팅 세션). 다른 터미널로 갈 알림이면 nil
+    public static func xitaURL(env: [String: String], sessionID: String?) -> URL? {
+        if let tab = env["XITA_TERMINAL_ID"], isSafeID(tab) {
+            return URL(string: "xita://terminal?id=\(tab)")
+        }
+        let terminalHints = ["TERM_PROGRAM", "__CFBundleIdentifier", "TMUX_PANE", "MUXY_SESSION_ID", "ITERM_SESSION_ID", "KITTY_WINDOW_ID"]
+            .contains { !(env[$0] ?? "").isEmpty }
+        guard !terminalHints, let sessionID, isSafeID(sessionID) else { return nil }
+        return URL(string: "xita://session?id=\(sessionID)")
+    }
+
     /// 앱이 받아들이는 local_ id 형식 (Claude 데스크탑의 검사와 같은 규칙)
     static func isLocalID(_ s: String) -> Bool {
         guard s.hasPrefix("local_") else { return false }

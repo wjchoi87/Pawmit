@@ -54,6 +54,8 @@ public struct HookEnvelope: Codable, Sendable {
         "TMUX", "TMUX_PANE", "KITTY_WINDOW_ID", "WEZTERM_PANE", "GHOSTTY_RESOURCES_DIR", "MUXY_SESSION_ID",
         "__CFBundleIdentifier", "VSCODE_PID", "CURSOR_TRACE_ID", "ZED_TERM", "WARP_IS_LOCAL_SHELL_SESSION",
         "CLAUDE_PROJECT_DIR", "CODEX_HOME", "GEMINI_PROJECT_DIR", "ZCODE_PROJECT_DIR",
+        // Xita.app 안 터미널 탭 id (xita://terminal?id= 로 그 탭을 연다)
+        "XITA_TERMINAL_ID",
     ]
 }
 

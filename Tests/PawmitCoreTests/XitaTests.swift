@@ -131,4 +131,30 @@ final class XitaTests: XCTestCase {
         XCTAssertEqual(prompt.kind, .promptSubmit)
         XCTAssertEqual(prompt.message, "빌드해 줘")
     }
+
+    /// '터미널 열기'가 갈 Xita.app 안 자리: 앱 안 터미널 탭 → 그 탭, 터미널 없는 채팅 → 그 세션, 다른 터미널 → nil(그 터미널 앱)
+    func testXitaJumpTarget() {
+        let sid = "1a25d31e2e7-c82b09"
+        XCTAssertEqual(AppSessions.xitaURL(env: ["XITA_TERMINAL_ID": "beamlink", "TERM_PROGRAM": "xterm"], sessionID: sid)?.absoluteString,
+                       "xita://terminal?id=beamlink", "앱 안 터미널 탭이 먼저")
+        XCTAssertEqual(AppSessions.xitaURL(env: [:], sessionID: sid)?.absoluteString, "xita://session?id=\(sid)", "웹·데스크탑 채팅")
+        XCTAssertNil(AppSessions.xitaURL(env: ["TERM_PROGRAM": "muxy", "__CFBundleIdentifier": "com.muxy.app"], sessionID: sid),
+                     "Muxy 에서 띄운 xita cli 는 그 터미널 앱으로")
+        XCTAssertNil(AppSessions.xitaURL(env: [:], sessionID: nil), "세션도 없으면 앱만")
+        XCTAssertNil(AppSessions.xitaURL(env: [:], sessionID: "bad id&x=1"), "주소에 못 넣는 id 는 쓰지 않는다")
+        XCTAssertNil(AppSessions.xitaURL(env: ["XITA_TERMINAL_ID": "x;y"], sessionID: nil))
+        XCTAssertNil(AppSessions.xitaURL(env: ["MUXY_SESSION_ID": "abc"], sessionID: sid), "Muxy 탭 id 만 있어도 터미널로")
+        XCTAssertTrue(HookEnvelope.forwardedEnvKeys.contains("XITA_TERMINAL_ID"))
+    }
+
+    /// Muxy 에서 띄운 xita cli 의 턴은 데몬 워커(Xita.app Helpers)에서 돌고 훅도 거기서 돈다. xita 가 그 터미널의 식별 변수를 넘기면
+    /// 부모 체인이 Xita.app 이어도 Muxy 의 그 탭으로 간다 (2026-12-10 '터미널 열기'가 Xita 앱을 연 버그)
+    func testXitaDaemonTurnFromMuxyGoesToMuxyTab() {
+        let env = ["TERM_PROGRAM": "muxy", "__CFBundleIdentifier": "com.muxy.app", "MUXY_SESSION_ID": "s-42"]
+        let worker = ["/Users/x/.pawmit/bin/pawmit", "/Applications/Xita.app/Contents/Helpers/xita"]
+        XCTAssertNil(AppSessions.xitaURL(env: env, sessionID: "1a25d31e2e7-c82b09"))
+        XCTAssertEqual(TerminalHost.detect(env: env, ancestors: worker), .muxy(sessionID: "s-42"))
+        // 터미널 정보가 없는 같은 워커 훅(웹·데스크탑 채팅)은 앱만 여는 대신 그 채팅으로
+        XCTAssertEqual(AppSessions.xitaURL(env: [:], sessionID: "1a25d31e2e7-c82b09")?.host, "session")
+    }
 }
