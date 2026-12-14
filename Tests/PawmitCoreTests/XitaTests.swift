@@ -145,6 +145,8 @@ final class XitaTests: XCTestCase {
         XCTAssertNil(AppSessions.xitaURL(env: ["XITA_TERMINAL_ID": "x;y"], sessionID: nil))
         XCTAssertNil(AppSessions.xitaURL(env: ["MUXY_SESSION_ID": "abc"], sessionID: sid), "Muxy 탭 id 만 있어도 터미널로")
         XCTAssertTrue(HookEnvelope.forwardedEnvKeys.contains("XITA_TERMINAL_ID"))
+        XCTAssertNil(AppSessions.xitaURL(env: ["BEAMLINK_TERMINAL_ID": "w3"], sessionID: sid), "BeamLink 탭 id 만 있어도 터미널로")
+        XCTAssertTrue(HookEnvelope.forwardedEnvKeys.contains("BEAMLINK_TERMINAL_ID"))
     }
 
     /// Muxy 에서 띄운 xita cli 의 턴은 데몬 워커(Xita.app Helpers)에서 돌고 훅도 거기서 돈다. xita 가 그 터미널의 식별 변수를 넘기면

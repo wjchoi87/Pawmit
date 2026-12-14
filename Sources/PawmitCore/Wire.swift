@@ -56,6 +56,8 @@ public struct HookEnvelope: Codable, Sendable {
         "CLAUDE_PROJECT_DIR", "CODEX_HOME", "GEMINI_PROJECT_DIR", "ZCODE_PROJECT_DIR",
         // Xita.app 안 터미널 탭 id (xita://terminal?id= 로 그 탭을 연다)
         "XITA_TERMINAL_ID",
+        // BeamLink 터미널 탭 id (beamlink://terminal/<id> 로 그 탭을 연다, 값은 w3 같은 탭 id — 비밀 아님)
+        "BEAMLINK_TERMINAL_ID",
     ]
 }
 

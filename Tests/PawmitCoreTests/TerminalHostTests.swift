@@ -23,7 +23,41 @@ final class TerminalHostTests: XCTestCase {
 
     func testBeamLinkRuntimeAncestor() {
         let chain = [claude, zsh, "/Applications/BeamLink.app/Contents/Resources/bin/beamlink-terminal-runtime"]
-        XCTAssertEqual(TerminalHost.detect(env: ["TERM_PROGRAM": "BeamLink"], ancestors: chain), .beamLink)
+        XCTAssertEqual(TerminalHost.detect(env: ["TERM_PROGRAM": "BeamLink"], ancestors: chain), .beamLink(terminalID: nil))
+        XCTAssertEqual(TerminalHost.detect(env: [:], ancestors: chain), .beamLink(terminalID: nil))
+    }
+
+    /// BeamLink pane env 의 탭 id 가 있으면 그 탭으로 (beamlink://terminal/<id>)
+    func testBeamLinkTerminalIDWins() {
+        let chain = [claude, zsh, "/Applications/BeamLink.app/Contents/Resources/bin/beamlink-terminal-runtime"]
+        let env = ["TERM_PROGRAM": "BeamLink", "BEAMLINK_TERMINAL_ID": "w3"]
+        XCTAssertEqual(TerminalHost.detect(env: env, ancestors: chain), .beamLink(terminalID: "w3"))
+        XCTAssertEqual(TerminalHost.beamLinkURL(terminalID: "w3")?.absoluteString, "beamlink://terminal/w3")
+    }
+
+    /// BeamLink 에서 띄운 xita 의 턴은 데몬(Xita.app)에서 돈다 — 부모 체인이 Xita.app 이어도 env 로 BeamLink 그 탭으로
+    func testXitaDaemonTurnFromBeamLinkGoesToBeamLinkTab() {
+        let worker = ["/Users/x/.pawmit/bin/pawmit", "/Applications/Xita.app/Contents/Helpers/xita"]
+        XCTAssertEqual(TerminalHost.detect(env: ["TERM_PROGRAM": "BeamLink", "BEAMLINK_TERMINAL_ID": "w12"], ancestors: worker),
+                       .beamLink(terminalID: "w12"))
+        // 탭 id 를 못 받은 옛 xita 여도 BeamLink 앱은 연다 (전에는 nil → 아무것도 안 열림)
+        XCTAssertEqual(TerminalHost.detect(env: ["TERM_PROGRAM": "BeamLink"], ancestors: worker), .beamLink(terminalID: nil))
+    }
+
+    /// 딥링크 규칙([A-Za-z0-9_-] 1~128자)에 안 맞는 id 는 주소에 넣지 않는다
+    func testUnsafeBeamLinkTerminalIDIgnored() {
+        XCTAssertNil(TerminalHost.detect(env: ["BEAMLINK_TERMINAL_ID": "w3;rm"], ancestors: []))
+        XCTAssertEqual(TerminalHost.detect(env: ["BEAMLINK_TERMINAL_ID": "../w3", "TERM_PROGRAM": "BeamLink"], ancestors: []),
+                       .beamLink(terminalID: nil))
+        XCTAssertNil(TerminalHost.beamLinkURL(terminalID: "w3 x"))
+        XCTAssertNil(TerminalHost.beamLinkURL(terminalID: ""))
+        XCTAssertNil(TerminalHost.beamLinkURL(terminalID: String(repeating: "a", count: 129)))
+        XCTAssertNotNil(TerminalHost.beamLinkURL(terminalID: String(repeating: "a", count: 128)))
+    }
+
+    func testMuxySessionStillFirst() {
+        XCTAssertEqual(TerminalHost.detect(env: ["MUXY_SESSION_ID": "s1", "BEAMLINK_TERMINAL_ID": "w3"], ancestors: []),
+                       .muxy(sessionID: "s1"))
     }
 
     func testXitaDesktopAncestor() {

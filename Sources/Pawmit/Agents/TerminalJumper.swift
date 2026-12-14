@@ -5,7 +5,7 @@ import PawmitCore
 ///
 /// bezel(MIT, boxed-dev/bezel)의 `TerminalJumpPlan`·`TerminalJumper`·`TerminalJumpSecurity`를 줄여 옮겼다.
 /// 그 세션으로 이동. Claude 데스크탑·Codex 앱 안 세션이면 그 대화를 바로 연다
-/// (claude://code/continue?session=…, codex://threads/<id>). Muxy·BeamLink·Xita 안 터미널이면 그 앱(Muxy는 그 탭)으로.
+/// (claude://code/continue?session=…, codex://threads/<id>). Muxy·BeamLink·Xita 안 터미널이면 그 앱(Muxy·BeamLink는 그 탭)으로.
 /// 아니면 tmux → iTerm2 → Terminal.app → kitty → IDE 작업공간 → 앱 활성화 순.
 enum TerminalJumper {
     /*
@@ -26,6 +26,8 @@ enum TerminalJumper {
      * 변경 이유: 이 앱들은 별도 server/runtime 프로세스가 셸을 띄워 TERM_PROGRAM·bundle 힌트가 없거나 믿을 수 없다.
      * 영향 범위: Claude·Codex 데스크탑 앱 분기 다음, 기존 xita·tmux·iTerm2·Terminal.app 분기 앞. 가장 가까운 앱이 다른 터미널이면 기존 순서 그대로.
      *          BeamLink·Xita는 밖에서 특정 탭을 고르는 수단이 없어 앱 활성화까지만 한다.
+     *
+     * 2026-12-14: BeamLink 도 그 탭으로 — `BEAMLINK_TERMINAL_ID` 가 있으면 `beamlink://terminal/<id>` 를 연다 (TerminalHost.detect 주석).
      */
     static func jump(_ env: HookEnvelope, cwd: String?) {
         let hint = env.env
@@ -117,9 +119,15 @@ enum TerminalJumper {
                 Log.info("terminal jump → Muxy 앱")
             }
             activate(TerminalHost.muxyBundle)
-        case .beamLink:
-            Log.info("terminal jump → BeamLink 앱")
-            activate(TerminalHost.beamLinkBundle)
+        case .beamLink(let tid):
+            // 딥링크는 BeamLink 를 앞으로 가져오며 그 탭·페인으로 간다. id 가 없거나 못 쓰면 앱만
+            if let tid, let url = TerminalHost.beamLinkURL(terminalID: tid) {
+                Log.info("terminal jump → BeamLink 탭 \(tid)")
+                open(url)
+            } else {
+                Log.info("terminal jump → BeamLink 앱")
+                activate(TerminalHost.beamLinkBundle)
+            }
         case .xita:
             Log.info("terminal jump → Xita 앱")
             activate(AppSessions.xitaAppBundle)

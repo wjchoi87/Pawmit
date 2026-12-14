@@ -63,7 +63,8 @@ public enum AppSessions {
         if let tab = env["XITA_TERMINAL_ID"], isSafeID(tab) {
             return URL(string: "xita://terminal?id=\(tab)")
         }
-        let terminalHints = ["TERM_PROGRAM", "__CFBundleIdentifier", "TMUX_PANE", "MUXY_SESSION_ID", "ITERM_SESSION_ID", "KITTY_WINDOW_ID"]
+        // BEAMLINK_TERMINAL_ID: BeamLink 에서 띄운 xita cli 턴 → 그 BeamLink 탭으로 (TerminalHost.detect)
+        let terminalHints = ["TERM_PROGRAM", "__CFBundleIdentifier", "TMUX_PANE", "MUXY_SESSION_ID", "ITERM_SESSION_ID", "KITTY_WINDOW_ID", "BEAMLINK_TERMINAL_ID"]
             .contains { !(env[$0] ?? "").isEmpty }
         guard !terminalHints, let sessionID, isSafeID(sessionID) else { return nil }
         return URL(string: "xita://session?id=\(sessionID)")
