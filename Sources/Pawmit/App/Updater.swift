@@ -110,6 +110,14 @@ final class Updater {
         return Info(version: latest.version, url: zip, notes: latest.notes)
     }
 
+    /*
+     변경 전 정책: 앱을 바꿔 끼운 뒤 NSWorkspace.openApplication 으로 새 앱을 열고 1초 뒤 이 앱을 종료했다.
+     변경 후 정책: 분리된 셸(Relaunch)이 이 앱 pid 가 끝나길 기다렸다가 새 앱을 연다. 이 앱은 그 셸을 띄운 뒤 바로 종료한다.
+                  셸을 못 띄우면 예전 방식(openApplication + 1초 뒤 종료)으로 돌아간다.
+     변경 이유: 업데이트 설치 뒤 자동 재실행이 안 됐다 (소유자 2026-12-14). LaunchServices 는 같은 앱이 떠 있으면 새로 띄우지 않고,
+               떠도 옛 앱이 아직 socket 을 잡고 있어 '이미 실행 중'으로 스스로 꺼졌다.
+     영향 범위: 업데이트 설치 마지막 재실행 단계만. 내려받기·교체는 그대로.
+     */
     /// zip 내려받기 → 해제 → 현재 앱 교체 → 새 앱 실행. 성공하면 이 앱은 종료된다.
     func downloadAndInstall(_ info: Info) async throws {
         status = L10n.format("내려받는 중… %@", info.version)
@@ -144,9 +152,15 @@ final class Updater {
         try fm.moveItem(at: cur, to: oldApp)
         try fm.moveItem(at: staging, to: cur)
         status = L10n.t("다시 시작하는 중…")
-        // 새 앱 실행 후 종료 (실행 실패 대비 1초 대기)
-        NSWorkspace.shared.openApplication(at: cur, configuration: .init()) { _, _ in }
-        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        // 이 앱이 끝난 뒤 새 앱을 여는 셸을 띄우고 종료 (Relaunch 주석)
+        do {
+            try Relaunch.spawn(waitingFor: ProcessInfo.processInfo.processIdentifier, cur.path)
+            Log.info("update \(info.version): 종료 뒤 다시 실행")
+        } catch {
+            Log.info("update \(info.version): 재실행 셸 실패(\(error)) → 바로 열기")
+            NSWorkspace.shared.openApplication(at: cur, configuration: .init()) { _, _ in }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+        }
         NSApp.terminate(nil)
     }
 

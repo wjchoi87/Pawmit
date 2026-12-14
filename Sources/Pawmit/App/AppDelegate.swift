@@ -22,6 +22,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
+        /*
+         변경 전 정책: 지난 업데이트가 남긴 Pawmit.old.app 은 Updater 가 처음 만들어질 때(lazy — 업데이트 확인을 할 때) 지웠다.
+         변경 후 정책: 앱이 뜨자마자(중복 실행 검사 뒤) 지운다.
+         변경 이유: 업데이트할 때마다 Pawmit.old.app 이 Applications 에 남아 있었다 (소유자 2026-12-14).
+         영향 범위: 앱 옆의 Pawmit.old.app·Pawmit.new.app 만. 이 둘은 업데이트 도중에만 생기는 이름이다.
+         */
+        Updater.cleanupLeftovers()
         installCLI()
         let config = PawmitConfig.load()
         if !FileManager.default.fileExists(atPath: PawmitPaths.config.path) { try? config.save() }
