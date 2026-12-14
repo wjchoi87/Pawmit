@@ -131,6 +131,8 @@
 "최신 Release에 설치 zip이 없어요 (Pawmit-버전.zip을 첨부해 주세요)." = "The latest release has no install zip (attach Pawmit-<version>.zip).";
 "zip 안에 Pawmit.app이 없어요" = "Pawmit.app is missing from the zip";
 "zip 해제 실패" = "Failed to unzip";
+"이 빌드는 서명돼 있지 않아 자동 업데이트를 할 수 없어요. 새 버전을 직접 설치해 주세요." = "This build isn't signed, so it can't update itself. Please install the new version manually.";
+"내려받은 앱의 서명을 확인할 수 없어 설치하지 않았어요." = "Couldn't verify the downloaded app's signature, so it wasn't installed.";
 "~ %@ 덮어씀" = "~ overwrote %@";
 "~ 형식 정리" = "~ tidied formatting";
 "~/.pawmit 폴더를 만들 수 없어요: %@" = "Couldn't create the ~/.pawmit folder: %@";

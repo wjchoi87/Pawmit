@@ -10,7 +10,7 @@ import PawmitCore
 ///    → 최신 Release의 태그를 버전으로 비교하고, 첨부된 zip(Pawmit*.zip 우선)을 내려받는다 (`GitHubRelease`).
 /// 2. update.json 직접 호스팅:
 ///    { "version": "0.3.0", "url": "https://…/Pawmit-0.3.0.zip", "notes": "바뀐 점" }
-/// zip 안에는 Pawmit.app이 들어 있다. 개인 배포(ad-hoc 서명)를 전제로 한다.
+/// zip 안에는 Pawmit.app이 들어 있다. 바꿔 끼우기 전에 지금 앱과 같은 Team ID·번들 id 로 서명됐는지 확인한다 (CodeSignCheck).
 @MainActor
 final class Updater {
     struct Info: Codable {
@@ -20,9 +20,11 @@ final class Updater {
     }
 
     enum UpdateError: LocalizedError {
-        case noServer, badJSON, badVersion, noAsset, download(String)
+        case noServer, badJSON, badVersion, noAsset, download(String), unsignedBuild, signature
         var errorDescription: String? {
             switch self {
+            case .unsignedBuild: return L10n.t("이 빌드는 서명돼 있지 않아 자동 업데이트를 할 수 없어요. 새 버전을 직접 설치해 주세요.")
+            case .signature: return L10n.t("내려받은 앱의 서명을 확인할 수 없어 설치하지 않았어요.")
             case .noServer: return L10n.t("업데이트 서버 주소가 설정돼 있지 않아요 (설정 → 일반 → 업데이트).")
             case .badJSON: return L10n.t("업데이트 정보를 읽을 수 없어요 (update.json 또는 GitHub Releases).")
             case .badVersion: return L10n.t("버전 표기를 이해할 수 없어요 (예: 0.3.0).")
@@ -118,8 +120,21 @@ final class Updater {
                떠도 옛 앱이 아직 socket 을 잡고 있어 '이미 실행 중'으로 스스로 꺼졌다.
      영향 범위: 업데이트 설치 마지막 재실행 단계만. 내려받기·교체는 그대로.
      */
-    /// zip 내려받기 → 해제 → 현재 앱 교체 → 새 앱 실행. 성공하면 이 앱은 종료된다.
+    /*
+     변경 전 정책: 내려받은 zip 안의 Pawmit.app 을 검사 없이 바꿔 끼웠다. URLSession 으로 받아 quarantine 이 없으니
+                  Gatekeeper·공증 검사도 거치지 않았다 (HTTPS 와 GitHub 만 믿었다).
+     변경 후 정책: 바꿔 끼우기 전에 새 앱이 지금 앱과 같은 Team ID 와 번들 id 로, Apple 인증서 사슬로 올바르게 서명됐는지 본다
+                  (CodeSignCheck — 모든 아키텍처·안쪽 코드까지 엄격 검사). 아니면 받은 파일을 지우고 설치하지 않는다.
+                  지금 앱에 Team ID 가 없으면(ad-hoc 개발 빌드) 비교 기준이 없으니 내려받기 전에 멈춘다.
+     변경 이유: 업데이트 경로가 바뀌거나 배포물이 바꿔치기돼도 다른 사람이 서명한 앱이 설치되지 않게 (소유자 2026-12-14).
+     영향 범위: 업데이트 설치. Developer ID 배포본끼리는 그대로 업데이트되고, ad-hoc 빌드는 자동 설치를 하지 않는다.
+     */
+    /// zip 내려받기 → 해제 → 서명 확인 → 현재 앱 교체 → 새 앱 실행. 성공하면 이 앱은 종료된다.
     func downloadAndInstall(_ info: Info) async throws {
+        guard let team = CodeSignCheck.currentTeamID() else {
+            Log.info("update \(info.version): 지금 앱에 Team ID 가 없어 자동 설치하지 않음")
+            throw UpdateError.unsignedBuild
+        }
         status = L10n.format("내려받는 중… %@", info.version)
         guard let zipURL = URL(string: info.url) else { throw UpdateError.badJSON }
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("pawmit-update-\(UUID().uuidString)", isDirectory: true)
@@ -140,10 +155,18 @@ final class Updater {
         guard FileManager.default.fileExists(atPath: tmp.appendingPathComponent("Pawmit.app").path) else {
             throw UpdateError.download(L10n.t("zip 안에 Pawmit.app이 없어요"))
         }
-        // 교체: 새 앱을 잠깐 옆으로 옮기고, 실행 중인 앱 이름을 바꾼 뒤 새 앱을 제자리에
         let fm = FileManager.default
-        let cur = Bundle.main.bundleURL                          // …/Pawmit.app
         let newApp = tmp.appendingPathComponent("Pawmit.app")
+        // 서명 확인: 지금 앱과 같은 Team ID·번들 id 가 아니면 받은 것을 지우고 멈춘다
+        do {
+            try CodeSignCheck.verify(appAt: newApp, bundleID: Bundle.main.bundleIdentifier ?? "dev.pawmit.Pawmit", teamID: team)
+        } catch {
+            Log.info("update \(info.version): 서명 확인 실패(\(error)) — 설치하지 않음")
+            try? fm.removeItem(at: tmp)
+            throw UpdateError.signature
+        }
+        // 교체: 새 앱을 잠깐 옆으로 옮기고, 실행 중인 앱 이름을 바꾼 뒤 새 앱을 제자리에
+        let cur = Bundle.main.bundleURL                          // …/Pawmit.app
         let staging = cur.deletingLastPathComponent().appendingPathComponent("Pawmit.new.app")
         let oldApp = cur.deletingLastPathComponent().appendingPathComponent("Pawmit.old.app")
         try? fm.removeItem(at: staging)
